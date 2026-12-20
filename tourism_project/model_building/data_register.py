@@ -1,6 +1,9 @@
+import os
 import pandas as pd
 
-RAW_PATH = "tourism_project/data/tourism.csv"
+PROJECT_PATH = "/content/Tourism-Package-Prediction"
+FILE_PATH = "tourism_project/data/tourism.csv"
+RAW_PATH = os.path.join(PROJECT_PATH, FILE_PATH)
 
 # Load the raw dataset
 df = pd.read_csv(RAW_PATH)
@@ -21,3 +24,11 @@ print(f"Rows: {df.shape[0]}, Columns: {df.shape[1]}")
 print("Columns:", list(df.columns))
 print("Failure distribution:")
 print(df["ProdTaken"].value_counts())
+
+# Validate target values
+if not set(df["ProdTaken"].dropna().unique()).issubset({0, 1}):
+    raise ValueError("ProdTaken must contain only 0 and 1.")
+
+# Validate duplicate customer IDs
+if df["CustomerID"].duplicated().any():
+    raise ValueError("Duplicate CustomerID values found.")

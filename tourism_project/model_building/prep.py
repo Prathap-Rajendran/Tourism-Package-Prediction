@@ -1,8 +1,12 @@
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
+PROJECT_PATH = "/content/Tourism-Package-Prediction"
+FILE_PATH = "tourism_project/data/tourism.csv"
+RAW_PATH = os.path.join(PROJECT_PATH, FILE_PATH)
+
 # Loading Dataset:
-df = pd.read_csv("tourism_project/data/tourism.csv")
+df = pd.read_csv(RAW_PATH)
 
 # Column names to drop:
 columns_to_drop = ["Unnamed: 0","CustomerID","PitchSatisfactionScore",
