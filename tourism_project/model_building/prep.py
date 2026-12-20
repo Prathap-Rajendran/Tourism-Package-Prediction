@@ -24,9 +24,9 @@ Xtrain, Xtest, ytrain, ytest = train_test_split(
 )
 
 # Post split, save the files in train and test format
-Xtrain.to_csv("Xtrain.csv", index=False)
-Xtest.to_csv("Xtest.csv", index=False)
-ytrain.to_csv("ytrain.csv", index=False)
-ytest.to_csv("ytest.csv", index=False)
+Xtrain.to_csv("tourism_project/processed/Xtrain.csv", index=False)
+Xtest.to_csv("tourism_project/processed/Xtest.csv", index=False)
+ytrain.to_csv("tourism_project/processed/ytrain.csv", index=False)
+ytest.to_csv("tourism_project/processed/ytest.csv", index=False)
 
 print("Data prepared: train/test splits written.")

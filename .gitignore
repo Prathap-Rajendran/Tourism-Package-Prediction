@@ -1,0 +1,13 @@
+
+# MLflow tracking data
+mlruns/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Environment files
+.env
