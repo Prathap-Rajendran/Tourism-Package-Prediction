@@ -1,0 +1,57 @@
+
+name: Tourism Package Prediction Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  model-training:
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Register dataset
+        run: |
+          python tourism_project/model_building/data_register.py
+
+      - name: Prepare dataset
+        run: |
+          python tourism_project/model_building/prep.py
+
+      - name: Train model
+        run: |
+          python tourism_project/model_building/train.py
+
+      - name: Upload MLflow tracking data
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-tracking-data
+          path: mlruns/
+          if-no-files-found: ignore
+
+      - name: Upload trained model
+        uses: actions/upload-artifact@v4
+        with:
+          name: tourism-xgb-model
+          path: tourism_project/deployment/tourism_xgb_model.pkl
