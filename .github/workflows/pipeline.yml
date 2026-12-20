@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: tourism-ml-pipeline
+  cancel-in-progress: false
+
 jobs:
   model-training:
 
@@ -51,11 +55,11 @@ jobs:
 
           if ! git diff --cached --quiet; then
             git commit -m "Update trained tourism model [skip ci]"
-            git push
+            git push origin HEAD:main
           else
             echo "No model changes detected."
           fi
-      
+
       - name: Upload MLflow tracking data
         if: always()
         uses: actions/upload-artifact@v4
