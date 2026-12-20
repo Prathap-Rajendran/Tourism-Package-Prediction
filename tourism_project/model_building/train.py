@@ -2,6 +2,21 @@
 import pandas as pd
 import os
 import joblib
+import mlflow
+from pathlib import Path
+
+# -----------------------------------------
+# MLflow Configuration
+# -----------------------------------------
+
+PROJECT_PATH = "/content/Tourism-Package-Prediction"
+DEPLOYMENT_PATH = os.path.join(PROJECT_PATH,"tourism_project","deployment")
+MLFLOW_PATH = os.path.join(PROJECT_PATH, "mlruns")
+os.makedirs(MLFLOW_PATH, exist_ok=True)
+mlflow.set_tracking_uri(Path(MLFLOW_PATH).resolve().as_uri())
+mlflow.set_experiment("Tourism-Package-Prediction")
+
+print("MLflow tracking configured successfully!")
 
 # --------------------------------
 # 1. Load training and testing data
@@ -146,96 +161,111 @@ print("Cross-validation folds:", 3)
 
 print("\nStarting XGBoost hyperparameter tuning...")
 
-grid_search.fit(X_train, y_train)
+# Configured to tuning the model hyperparameter
+# grid_search.fit(X_train, y_train)
+# print("\nHyperparameter tuning completed!")
 
-print("\nHyperparameter tuning completed!")
-
+# later replaced with below code for run through mlflow
 # -----------------------------------------
-# 9. Identify the best model
-# -----------------------------------------
-
-best_model = grid_search.best_estimator_
-
-best_params = grid_search.best_params_
-best_cv_score = grid_search.best_score_
-
-print("\nBest Hyperparameters:")
-print(best_params)
-
-print("\nBest Cross-Validation F1 Score:")
-print(best_cv_score)
-
-print("\nBest model selected successfully!")
-
-
-# -----------------------------------------
-# 10. Evaluate best model on test data
+# 8. Execute training with MLflow tracking
 # -----------------------------------------
 
-from sklearn.metrics import (
-    accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
-    roc_auc_score,
-    confusion_matrix,
-    classification_report
-)
+with mlflow.start_run(run_name="XGBoost_GridSearch"):
 
-# Generate predictions
-y_pred = best_model.predict(X_test)
+    print("\nStarting XGBoost hyperparameter tuning...")
 
-# Generate prediction probabilities
-y_prob = best_model.predict_proba(X_test)[:, 1]
+    grid_search.fit(X_train, y_train)
 
-# Calculate evaluation metrics
-accuracy = accuracy_score(y_test, y_pred)
+    print("\nHyperparameter tuning completed!")
 
-precision = precision_score(y_test, y_pred, zero_division=0)
+    # Identify best model
+    best_model = grid_search.best_estimator_
+    best_params = grid_search.best_params_
+    best_cv_score = grid_search.best_score_
 
-recall = recall_score(y_test, y_pred, zero_division=0)
+    print("\nBest Hyperparameters:")
+    print(best_params)
 
-f1 = f1_score(y_test, y_pred, zero_division=0)
+    print("\nBest CV F1 Score:", best_cv_score)
 
-roc_auc = roc_auc_score(y_test, y_prob)
+    # Log hyperparameters and CV score
+    mlflow.log_params(best_params)
+    mlflow.log_metric("best_cv_f1_score", best_cv_score)
 
-# Display metrics
-print("\n========== MODEL EVALUATION ==========")
+    # -----------------------------------------
+    # 9. Evaluate best model
+    # -----------------------------------------
 
-print(f"Accuracy : {accuracy:.4f}")
-print(f"Precision: {precision:.4f}")
-print(f"Recall   : {recall:.4f}")
-print(f"F1 Score : {f1:.4f}")
-print(f"ROC-AUC  : {roc_auc:.4f}")
+    from sklearn.metrics import (
+        accuracy_score,
+        precision_score,
+        recall_score,
+        f1_score,
+        roc_auc_score,
+        confusion_matrix,
+        classification_report
+    )
 
-print("\nClassification Report:")
-print(classification_report(y_test, y_pred, zero_division=0))
+    y_pred = best_model.predict(X_test)
+    y_prob = best_model.predict_proba(X_test)[:, 1]
 
-print("\nConfusion Matrix:")
-print(confusion_matrix(y_test, y_pred))
+    accuracy = accuracy_score(y_test, y_pred)
+    precision = precision_score(y_test, y_pred, zero_division=0)
+    recall = recall_score(y_test, y_pred, zero_division=0)
+    f1 = f1_score(y_test, y_pred, zero_division=0)
+    roc_auc = roc_auc_score(y_test, y_prob)
 
+    # Display metrics
+    print("\n========== MODEL EVALUATION ==========")
+    print(f"Accuracy : {accuracy:.4f}")
+    print(f"Precision: {precision:.4f}")
+    print(f"Recall   : {recall:.4f}")
+    print(f"F1 Score : {f1:.4f}")
+    print(f"ROC-AUC  : {roc_auc:.4f}")
 
-# -----------------------------------------
-# 11. Save the best model
-# -----------------------------------------
+    print("\nClassification Report:")
+    print(classification_report(y_test, y_pred, zero_division=0))
 
-# Define deployment directory
-DEPLOYMENT_PATH = "tourism_project/deployment"
+    print("\nConfusion Matrix:")
+    print(confusion_matrix(y_test, y_pred))
 
-# Create directory if it doesn't exist
-os.makedirs(DEPLOYMENT_PATH, exist_ok=True)
+    # Log evaluation metrics
+    mlflow.log_metrics({
+        "test_accuracy": accuracy,
+        "test_precision": precision,
+        "test_recall": recall,
+        "test_f1_score": f1,
+        "test_roc_auc": roc_auc
+    })
 
-# Define model filename
-MODEL_PATH = os.path.join(
-    DEPLOYMENT_PATH,
-    "tourism_xgb_model.pkl"
-)
+    print("\nEvaluation metrics logged to MLflow!")
 
-# Save the complete trained pipeline
-joblib.dump(best_model, MODEL_PATH)
+    # -----------------------------------------
+    # 10. Save and log trained model
+    # -----------------------------------------
 
-print("\n========== MODEL SAVING ==========")
-print("Best model saved successfully!")
-print("Model location:", MODEL_PATH)
+    os.makedirs(DEPLOYMENT_PATH, exist_ok=True)
+
+    MODEL_PATH = os.path.join(
+        DEPLOYMENT_PATH,
+        "tourism_xgb_model.pkl"
+    )
+
+    joblib.dump(best_model, MODEL_PATH)
+
+    print("\n========== MODEL SAVING ==========")
+    print("Best model saved successfully!")
+    print("Model location:", MODEL_PATH)
+
+    # Log model file as MLflow artifact
+    mlflow.log_artifact(
+        MODEL_PATH,
+        artifact_path="deployment_model"
+    )
+
+    print("\nModel artifact logged to MLflow!")
+
+print("\nMLflow run completed successfully!")
+
 
 
