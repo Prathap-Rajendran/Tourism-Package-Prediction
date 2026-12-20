@@ -1,19 +1,22 @@
 
-import pandas as pd
+from pathlib import Path
 import os
+import pandas as pd
 import joblib
 import mlflow
-from pathlib import Path
+
+# Project configuration
+PROJECT_PATH = Path(__file__).resolve().parents[2]
+DEPLOYMENT_PATH = PROJECT_PATH / "tourism_project" / "deployment"
+DATA_PATH = PROJECT_PATH / "tourism_project" / "processed"
 
 # -----------------------------------------
 # MLflow Configuration
 # -----------------------------------------
+MLFLOW_PATH = PROJECT_PATH / "mlruns"
+MLFLOW_PATH.mkdir(parents=True, exist_ok=True)
 
-PROJECT_PATH = "/content/Tourism-Package-Prediction"
-DEPLOYMENT_PATH = os.path.join(PROJECT_PATH,"tourism_project","deployment")
-MLFLOW_PATH = os.path.join(PROJECT_PATH, "mlruns")
-os.makedirs(MLFLOW_PATH, exist_ok=True)
-mlflow.set_tracking_uri(Path(MLFLOW_PATH).resolve().as_uri())
+mlflow.set_tracking_uri(MLFLOW_PATH.resolve().as_uri())
 mlflow.set_experiment("Tourism-Package-Prediction")
 
 print("MLflow tracking configured successfully!")
@@ -21,20 +24,16 @@ print("MLflow tracking configured successfully!")
 # --------------------------------
 # 1. Load training and testing data
 # --------------------------------
+X_train = pd.read_csv(DATA_PATH / "Xtrain.csv")
+X_test = pd.read_csv(DATA_PATH / "Xtest.csv")
 
-DATA_PATH = "tourism_project/processed/"
-
-X_train = pd.read_csv(DATA_PATH + "Xtrain.csv")
-X_test = pd.read_csv(DATA_PATH + "Xtest.csv")
-
-y_train = pd.read_csv(DATA_PATH + "ytrain.csv").squeeze("columns")
-y_test = pd.read_csv(DATA_PATH + "ytest.csv").squeeze("columns")
+y_train = pd.read_csv(DATA_PATH / "ytrain.csv").squeeze("columns")
+y_test = pd.read_csv(DATA_PATH / "ytest.csv").squeeze("columns")
 
 
 # --------------------------------
 # 2. Display dataset information
 # --------------------------------
-
 print("Training Features:", X_train.shape)
 print("Testing Features:", X_test.shape)
 
@@ -51,7 +50,6 @@ print(y_test.value_counts())
 # -----------------------------------------
 # 3. Identify numerical and categorical features
 # -----------------------------------------
-
 numerical_features = X_train.select_dtypes(
     include=["int64", "float64"]
 ).columns.tolist()
@@ -73,7 +71,6 @@ print("Total Categorical Features:", len(categorical_features))
 # -----------------------------------------
 # 4. Define preprocessing pipeline
 # -----------------------------------------
-
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.impute import SimpleImputer
@@ -100,7 +97,6 @@ preprocessor = ColumnTransformer(transformers=[
 # -----------------------------------------
 # 5. Define XGBoost model
 # -----------------------------------------
-
 from xgboost import XGBClassifier
 
 xgb_model = XGBClassifier(
@@ -122,7 +118,6 @@ print("\nXGBoost model pipeline created successfully!")
 # -----------------------------------------
 # 6. Define hyperparameter grid
 # -----------------------------------------
-
 param_grid = {
     "classifier__n_estimators": [100, 200],
     "classifier__max_depth": [3, 5],
@@ -137,7 +132,6 @@ print(param_grid)
 # -----------------------------------------
 # 7. Configure GridSearchCV
 # -----------------------------------------
-
 from sklearn.model_selection import GridSearchCV
 
 grid_search = GridSearchCV(
@@ -158,7 +152,6 @@ print("Cross-validation folds:", 3)
 # -----------------------------------------
 # 8. Execute hyperparameter tuning
 # -----------------------------------------
-
 print("\nStarting XGBoost hyperparameter tuning...")
 
 # Configured to tuning the model hyperparameter
@@ -195,7 +188,6 @@ with mlflow.start_run(run_name="XGBoost_GridSearch"):
     # -----------------------------------------
     # 9. Evaluate best model
     # -----------------------------------------
-
     from sklearn.metrics import (
         accuracy_score,
         precision_score,
@@ -243,29 +235,19 @@ with mlflow.start_run(run_name="XGBoost_GridSearch"):
     # -----------------------------------------
     # 10. Save and log trained model
     # -----------------------------------------
-
-    os.makedirs(DEPLOYMENT_PATH, exist_ok=True)
-
-    MODEL_PATH = os.path.join(
-        DEPLOYMENT_PATH,
-        "tourism_xgb_model.pkl"
-    )
-
+    DEPLOYMENT_PATH.mkdir(parents=True, exist_ok=True)
+    MODEL_PATH = DEPLOYMENT_PATH / "tourism_xgb_model.pkl"
     joblib.dump(best_model, MODEL_PATH)
-
     print("\n========== MODEL SAVING ==========")
     print("Best model saved successfully!")
     print("Model location:", MODEL_PATH)
 
     # Log model file as MLflow artifact
     mlflow.log_artifact(
-        MODEL_PATH,
+        str(MODEL_PATH),
         artifact_path="deployment_model"
     )
 
     print("\nModel artifact logged to MLflow!")
 
 print("\nMLflow run completed successfully!")
-
-
-

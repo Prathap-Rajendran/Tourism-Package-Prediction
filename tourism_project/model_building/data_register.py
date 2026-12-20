@@ -1,9 +1,9 @@
-import os
+from pathlib import Path
 import pandas as pd
 
-PROJECT_PATH = "/content/Tourism-Package-Prediction"
-FILE_PATH = "tourism_project/data/tourism.csv"
-RAW_PATH = os.path.join(PROJECT_PATH, FILE_PATH)
+PROJECT_PATH = Path(__file__).resolve().parents[2]
+
+RAW_PATH = PROJECT_PATH / "tourism_project" / "data" / "tourism.csv"
 
 # Load the raw dataset
 df = pd.read_csv(RAW_PATH)
